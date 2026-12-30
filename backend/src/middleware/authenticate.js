@@ -1,37 +1,44 @@
-const jwt = require('jsonwebtoken');
 const { prisma } = require('../config/database');
+const { verifyAccessToken } = require('../config/jwt');
+const AppError = require('../utils/AppError');
+const asyncHandler = require('../utils/asyncHandler');
 
-const authenticate = async (req, res, next) => {
-  try {
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return res.status(401).json({ success: false, message: 'Access token missing' });
-    }
-
-    const token = authHeader.split(' ')[1];
-    const decoded = jwt.verify(token, process.env.JWT_ACCESS_SECRET);
-
-    const user = await prisma.users.findUnique({
-      where: { id: decoded.sub },
-      select: {
-        id: true,
-        username: true,
-        email: true,
-        role: true,
-        status: true,
-        allowed_floor_ids: true,
-      },
-    });
-
-    if (!user || user.status !== 'ACTIVE') {
-      return res.status(401).json({ success: false, message: 'Account inactive or not found' });
-    }
-
-    req.user = user;
-    next();
-  } catch (err) {
-    return res.status(401).json({ success: false, message: 'Invalid or expired access token' });
+const authenticate = asyncHandler(async (req, res, next) => {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    throw new AppError('Access token missing or malformed', 401);
   }
-};
+
+  const token = authHeader.split(' ')[1];
+  let decoded;
+  try {
+    decoded = verifyAccessToken(token);
+  } catch (err) {
+    throw new AppError('Invalid or expired access token', 401);
+  }
+
+  const user = await prisma.users.findUnique({
+    where: { id: decoded.sub },
+    select: {
+      id: true,
+      username: true,
+      email: true,
+      role: true,
+      status: true,
+      allowed_floor_ids: true,
+    },
+  });
+
+  if (!user) {
+    throw new AppError('User account no longer exists', 401);
+  }
+
+  if (user.status !== 'ACTIVE') {
+    throw new AppError(`Account is ${user.status.toLowerCase()}. Contact Super Admin.`, 403);
+  }
+
+  req.user = user;
+  next();
+});
 
 module.exports = authenticate;

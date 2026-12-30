@@ -22,7 +22,8 @@ const logAudit = async ({
       },
     });
   } catch (err) {
-    console.error('Audit log error:', err.message);
+    // Audit failure should never crash the main API request
+    console.error('[AUDIT_LOG_ERROR]:', err.message);
   }
 };
 

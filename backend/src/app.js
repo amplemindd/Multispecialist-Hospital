@@ -6,14 +6,15 @@ const { rateLimit } = require('express-rate-limit');
 const cookieParser = require('cookie-parser');
 
 const env = require('./config/env');
-const { sendSuccess } = require('./utils/apiResponse');
-const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
+const { sendResponse } = require('./utils/apiResponse');
+const errorHandler = require('./middleware/errorHandler');
+const authRoutes = require('./modules/auth/auth.routes');
 
 const app = express();
 app.set('trust proxy', 1);
 
 app.use(helmet());
-app.use(cors({ origin: env.FRONTEND_URL, credentials: true }));
+app.use(cors({ origin: env.CORS_ORIGIN, credentials: true }));
 app.use(
   '/api',
   rateLimit({
@@ -30,18 +31,22 @@ app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 
 // Health Check Route
 app.get('/api/v1/health', (req, res) => {
-  return sendSuccess(res, {
-    message: 'Backend Server running!',
-    data: {
-      status: 'UP',
-      environment: env.NODE_ENV,
-      timestamp: new Date().toISOString(),
-    },
+  return sendResponse(res, 200, 'Backend Server running!', {
+    status: 'UP',
+    environment: env.NODE_ENV,
+    timestamp: new Date().toISOString(),
   });
 });
 
-// 404 & Global Error Handler
-app.use(notFoundHandler);
+// Routes
+app.use('/api/v1/auth', authRoutes);
+
+// 404 Handler
+app.use((req, res) => {
+  return sendResponse(res, 404, `Route not found: ${req.originalUrl}`);
+});
+
+// Global Error Handler
 app.use(errorHandler);
 
 module.exports = app;

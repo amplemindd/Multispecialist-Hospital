@@ -1,6 +1,8 @@
 const bcrypt = require('bcryptjs');
 
-const hashPassword = (plain) => bcrypt.hash(plain, 12);
-const comparePassword = (plain, hash) => bcrypt.compare(plain, hash);
+const SALT_ROUNDS = 12;
+
+const hashPassword = (plainPassword) => bcrypt.hash(plainPassword, SALT_ROUNDS);
+const comparePassword = (plainPassword, hash) => bcrypt.compare(plainPassword, hash);
 
 module.exports = { hashPassword, comparePassword };

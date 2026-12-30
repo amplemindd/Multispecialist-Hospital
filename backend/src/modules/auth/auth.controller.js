@@ -1,74 +1,30 @@
-const env = require('../../config/env');
-const { sendSuccess } = require('../../utils/apiResponse');
-const { loginSchema } = require('./auth.validation');
 const authService = require('./auth.service');
+const asyncHandler = require('../../utils/asyncHandler');
+const { sendResponse } = require('../../utils/apiResponse');
 
-const REFRESH_COOKIE_OPTIONS = {
-  httpOnly: true,
-  secure: env.NODE_ENV === 'production',
-  sameSite: env.NODE_ENV === 'production' ? 'none' : 'lax',
-  maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-};
+const login = asyncHandler(async (req, res) => {
+  const result = await authService.login({
+    email: req.body.email,
+    password: req.body.password,
+    device_info: req.headers['user-agent'],
+    ip_address: req.ip,
+  });
+  sendResponse(res, 200, 'Login successful', result);
+});
 
-const login = async (req, res, next) => {
-  try {
-    const parsed = loginSchema.parse(req.body);
-    const result = await authService.loginUser({
-      ...parsed,
-      deviceInfo: req.headers['user-agent'],
-      ipAddress: req.ip,
-    });
+const refresh = asyncHandler(async (req, res) => {
+  const result = await authService.refresh(req.body.refreshToken);
+  sendResponse(res, 200, 'Token refreshed', result);
+});
 
-    res.cookie('refreshToken', result.refreshToken, REFRESH_COOKIE_OPTIONS);
+const logout = asyncHandler(async (req, res) => {
+  await authService.logout(req.body.refreshToken);
+  sendResponse(res, 200, 'Logged out successfully');
+});
 
-    return sendSuccess(res, {
-      message: 'Login successful',
-      data: {
-        accessToken: result.accessToken,
-        user: result.user,
-      },
-    });
-  } catch (err) {
-    next(err);
-  }
-};
+const getMe = asyncHandler(async (req, res) => {
+  const user = await authService.getMe(req.user.id);
+  sendResponse(res, 200, 'User profile fetched', user);
+});
 
-const refresh = async (req, res, next) => {
-  try {
-    const token = req.cookies?.refreshToken || req.body?.refreshToken;
-    const result = await authService.refreshAccessToken(token);
-
-    return sendSuccess(res, {
-      message: 'Token refreshed',
-      data: result,
-    });
-  } catch (err) {
-    next(err);
-  }
-};
-
-const logout = async (req, res, next) => {
-  try {
-    const token = req.cookies?.refreshToken || req.body?.refreshToken;
-    await authService.logoutUser(token);
-    res.clearCookie('refreshToken', REFRESH_COOKIE_OPTIONS);
-
-    return sendSuccess(res, { message: 'Logged out successfully' });
-  } catch (err) {
-    next(err);
-  }
-};
-
-const me = async (req, res, next) => {
-  try {
-    const user = await authService.getCurrentUser(req.user.userId);
-    return sendSuccess(res, {
-      message: 'Current user profile fetched',
-      data: user,
-    });
-  } catch (err) {
-    next(err);
-  }
-};
-
-module.exports = { login, refresh, logout, me };
+module.exports = { login, refresh, logout, getMe };

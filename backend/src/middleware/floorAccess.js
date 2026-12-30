@@ -1,26 +1,27 @@
+const AppError = require('../utils/AppError');
+
 const floorAccess = (paramName = 'floor_id') => (req, res, next) => {
   if (!req.user) {
-    return res.status(401).json({ success: false, message: 'Unauthorized' });
+    return next(new AppError('Authentication required', 401));
   }
 
-  // SUPER_ADMIN bypasses floor restrictions
+  // SUPER_ADMIN ko sab floors ka full access hai
   if (req.user.role === 'SUPER_ADMIN') {
     return next();
   }
 
   const targetFloorId =
-    req.params[paramName] || req.query[paramName] || req.body?.[paramName];
+    req.params?.[paramName] || req.query?.[paramName] || req.body?.[paramName];
 
   if (!targetFloorId) {
     return next();
   }
 
-  const allowed = req.user.allowed_floor_ids || [];
-  if (!allowed.includes(targetFloorId)) {
-    return res.status(403).json({
-      success: false,
-      message: 'Forbidden: you do not have access to this floor',
-    });
+  const allowedFloors = req.user.allowed_floor_ids || [];
+  if (!allowedFloors.includes(targetFloorId)) {
+    return next(
+      new AppError('Forbidden: you do not have access to this floor', 403)
+    );
   }
 
   next();
