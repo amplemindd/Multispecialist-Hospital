@@ -9,6 +9,11 @@ const env = require('./config/env');
 const { sendResponse } = require('./utils/apiResponse');
 const errorHandler = require('./middleware/errorHandler');
 const authRoutes = require('./modules/auth/auth.routes');
+const usersRoutes = require('./modules/users/users.routes');
+const departmentsRoutes = require('./modules/departments/departments.routes');
+const floorsRoutes = require('./modules/floors/floors.routes');
+const wardsBedsRoutes = require('./modules/wards-beds/wards-beds.routes');
+
 
 const app = express();
 app.set('trust proxy', 1);
@@ -40,6 +45,10 @@ app.get('/api/v1/health', (req, res) => {
 
 // Routes
 app.use('/api/v1/auth', authRoutes);
+app.use('/api/v1/users', usersRoutes);
+app.use('/api/v1/departments', departmentsRoutes);
+app.use('/api/v1/floors', floorsRoutes);
+app.use('/api/v1/wards-beds', wardsBedsRoutes);
 
 // 404 Handler
 app.use((req, res) => {

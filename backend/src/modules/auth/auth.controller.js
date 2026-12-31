@@ -27,4 +27,33 @@ const getMe = asyncHandler(async (req, res) => {
   sendResponse(res, 200, 'User profile fetched', user);
 });
 
-module.exports = { login, refresh, logout, getMe };
+const changePassword = asyncHandler(async (req, res) => {
+  await authService.changePassword(req.user.id, {
+    currentPassword: req.body.currentPassword,
+    newPassword: req.body.newPassword,
+  });
+  sendResponse(res, 200, 'Password changed successfully. Please login again.');
+});
+
+const forgotPassword = asyncHandler(async (req, res) => {
+  const result = await authService.forgotPassword(req.body.email);
+  sendResponse(res, 200, result.message, result.resetToken ? { resetToken: result.resetToken } : null);
+});
+
+const resetPassword = asyncHandler(async (req, res) => {
+  await authService.resetPassword({
+    token: req.body.token,
+    newPassword: req.body.newPassword,
+  });
+  sendResponse(res, 200, 'Password reset successful. Please login with your new password.');
+});
+
+module.exports = {
+  login,
+  refresh,
+  logout,
+  getMe,
+  changePassword,
+  forgotPassword,
+  resetPassword,
+};
