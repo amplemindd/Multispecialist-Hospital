@@ -1,13 +1,27 @@
 const { z } = require('zod');
 
 const loginSchema = z.object({
-  identifier: z
-    .string()
-    .trim()
-    .min(3, 'Username or email is required'),
-  password: z
-    .string()
-    .min(6, 'Password must be at least 6 characters'),
+  email: z.string().trim().email('Valid email is required'),
+  password: z.string().min(6, 'Password must be at least 6 characters'),
 });
 
-module.exports = { loginSchema };
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(6, 'Current password is required'),
+  newPassword: z.string().min(6, 'New password must be at least 6 characters'),
+});
+
+const forgotPasswordSchema = z.object({
+  email: z.string().trim().email('Valid email is required'),
+});
+
+const resetPasswordSchema = z.object({
+  token: z.string().min(1, 'Reset token is required'),
+  newPassword: z.string().min(6, 'New password must be at least 6 characters'),
+});
+
+module.exports = {
+  loginSchema,
+  changePasswordSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
+};

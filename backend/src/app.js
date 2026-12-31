@@ -8,15 +8,26 @@ const cookieParser = require("cookie-parser");
 const env = require("./config/env");
 const { sendResponse } = require("./utils/apiResponse");
 const errorHandler = require("./middleware/errorHandler");
+
+// Module imports
 const authRoutes = require("./modules/auth/auth.routes");
+const usersRoutes = require("./modules/users/users.routes");
+const departmentsRoutes = require("./modules/departments/departments.routes");
+const floorsRoutes = require("./modules/floors/floors.routes");
+const wardsBedsRoutes = require("./modules/wards-beds/wards-beds.routes");
 const staffRoutes = require("./modules/staff/staff.routes");
 const payrollRoutes = require("./modules/payroll/payroll.routes");
+const patientsRoutes = require("./modules/patients/patients.routes");
 
 const app = express();
+
 app.set("trust proxy", 1);
 
+// Global Middleware
 app.use(helmet());
+
 app.use(cors({ origin: env.CORS_ORIGIN, credentials: true }));
+
 app.use(
   "/api",
   rateLimit({
@@ -26,6 +37,7 @@ app.use(
     legacyHeaders: false,
   }),
 );
+
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 app.use(cookieParser());
@@ -42,8 +54,13 @@ app.get("/api/v1/health", (req, res) => {
 
 // Routes
 app.use("/api/v1/auth", authRoutes);
+app.use("/api/v1/users", usersRoutes);
+app.use("/api/v1/departments", departmentsRoutes);
+app.use("/api/v1/floors", floorsRoutes);
+app.use("/api/v1/wards-beds", wardsBedsRoutes);
 app.use("/api/v1/staff", staffRoutes);
 app.use("/api/v1/payroll", payrollRoutes);
+app.use("/api/v1/patients", patientsRoutes);
 
 // 404 Handler
 app.use((req, res) => {
