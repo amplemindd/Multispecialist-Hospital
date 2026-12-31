@@ -18,6 +18,8 @@ const wardsBedsRoutes = require("./modules/wards-beds/wards-beds.routes");
 const staffRoutes = require("./modules/staff/staff.routes");
 const payrollRoutes = require("./modules/payroll/payroll.routes");
 const patientsRoutes = require("./modules/patients/patients.routes");
+const visitsRoutes = require("./modules/visits/visits.routes");
+const billingRoutes = require("./modules/billing/billing.routes");
 
 const app = express();
 
@@ -61,6 +63,8 @@ app.use("/api/v1/wards-beds", wardsBedsRoutes);
 app.use("/api/v1/staff", staffRoutes);
 app.use("/api/v1/payroll", payrollRoutes);
 app.use("/api/v1/patients", patientsRoutes);
+app.use("/api/v1/visits", visitsRoutes);
+app.use("/api/v1/invoices", billingRoutes);
 
 // 404 Handler
 app.use((req, res) => {

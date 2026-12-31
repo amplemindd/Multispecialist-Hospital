@@ -197,6 +197,7 @@ model visits_admissions {
   status            visit_status
   admitted_at       DateTime            @default(now()) @db.Timestamptz(6)
   discharged_at     DateTime?           @db.Timestamptz(6)
+  prescription_json Json?               @default("[]")
   invoices_payments invoices_payments[]
   lab_orders        lab_orders[]
   wards_beds        wards_beds?         @relation(fields: [bed_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_visits_bed")
