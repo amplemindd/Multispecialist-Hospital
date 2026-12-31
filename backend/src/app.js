@@ -13,7 +13,8 @@ const usersRoutes = require('./modules/users/users.routes');
 const departmentsRoutes = require('./modules/departments/departments.routes');
 const floorsRoutes = require('./modules/floors/floors.routes');
 const wardsBedsRoutes = require('./modules/wards-beds/wards-beds.routes');
-
+const staffRoutes = require('./modules/staff/staff.routes');
+const payrollRoutes = require('./modules/payroll/payroll.routes');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -49,6 +50,9 @@ app.use('/api/v1/users', usersRoutes);
 app.use('/api/v1/departments', departmentsRoutes);
 app.use('/api/v1/floors', floorsRoutes);
 app.use('/api/v1/wards-beds', wardsBedsRoutes);
+app.use('/api/v1/staff', staffRoutes);
+app.use('/api/v1/payroll', payrollRoutes);
+
 
 // 404 Handler
 app.use((req, res) => {
