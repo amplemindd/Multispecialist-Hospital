@@ -1,3 +1,4 @@
+const jwt = require('jsonwebtoken');
 const { prisma } = require('../../config/database');
 const {
   hashToken,
@@ -5,12 +6,13 @@ const {
   signRefreshToken,
   verifyRefreshToken,
 } = require('../../config/jwt');
-const { comparePassword } = require('../../utils/password');
+const { comparePassword, hashPassword } = require('../../utils/password');
 const AppError = require('../../utils/AppError');
 
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCK_DURATION_MS = 15 * 60 * 1000;
 const REFRESH_EXPIRY_MS = 7 * 24 * 60 * 60 * 1000;
+const RESET_SECRET = (process.env.JWT_ACCESS_SECRET || 'hms_reset_secret') + '_RESET';
 
 const login = async ({ email, password, device_info, ip_address }) => {
   if (!email || !password) {
@@ -138,4 +140,108 @@ const getMe = async (userId) => {
   return user;
 };
 
-module.exports = { login, refresh, logout, getMe };
+const changePassword = async (userId, { currentPassword, newPassword }) => {
+  if (!currentPassword || !newPassword) {
+    throw new AppError('Current password and new password are required', 400);
+  }
+
+  if (newPassword.length < 6) {
+    throw new AppError('New password must be at least 6 characters', 400);
+  }
+
+  const user = await prisma.users.findUnique({ where: { id: userId } });
+  if (!user) {
+    throw new AppError('User not found', 404);
+  }
+
+  const isMatch = await comparePassword(currentPassword, user.password_hash);
+  if (!isMatch) {
+    throw new AppError('Current password is incorrect', 401);
+  }
+
+  const newHash = await hashPassword(newPassword);
+
+  await prisma.$transaction([
+    prisma.users.update({
+      where: { id: userId },
+      data: { password_hash: newHash, failed_attempts: 0, locked_until: null },
+    }),
+    prisma.auth_sessions.updateMany({
+      where: { user_id: userId, revoked_at: null },
+      data: { revoked_at: new Date() },
+    }),
+  ]);
+};
+
+const forgotPassword = async (email) => {
+  if (!email) {
+    throw new AppError('Email is required', 400);
+  }
+
+  const normalizedEmail = email.trim().toLowerCase();
+  const user = await prisma.users.findUnique({ where: { email: normalizedEmail } });
+
+  if (!user || user.status !== 'ACTIVE') {
+    return { message: 'If this email exists, a reset link/token has been generated.' };
+  }
+
+  const resetToken = jwt.sign(
+    { sub: user.id, email: user.email, type: 'PASSWORD_RESET' },
+    RESET_SECRET + user.password_hash,
+    { expiresIn: '15m' }
+  );
+
+  return {
+    message: 'Reset token generated successfully (valid for 15 minutes)',
+    resetToken,
+  };
+};
+
+const resetPassword = async ({ token, newPassword }) => {
+  if (!token || !newPassword) {
+    throw new AppError('Reset token and new password are required', 400);
+  }
+
+  if (newPassword.length < 6) {
+    throw new AppError('New password must be at least 6 characters', 400);
+  }
+
+  const decodedUnverified = jwt.decode(token);
+  if (!decodedUnverified?.sub) {
+    throw new AppError('Invalid or malformed reset token', 400);
+  }
+
+  const user = await prisma.users.findUnique({ where: { id: decodedUnverified.sub } });
+  if (!user || user.status !== 'ACTIVE') {
+    throw new AppError('Invalid or expired reset token', 400);
+  }
+
+  try {
+    jwt.verify(token, RESET_SECRET + user.password_hash);
+  } catch (err) {
+    throw new AppError('Invalid or expired reset token', 400);
+  }
+
+  const newHash = await hashPassword(newPassword);
+
+  await prisma.$transaction([
+    prisma.users.update({
+      where: { id: user.id },
+      data: { password_hash: newHash, failed_attempts: 0, locked_until: null },
+    }),
+    prisma.auth_sessions.updateMany({
+      where: { user_id: user.id, revoked_at: null },
+      data: { revoked_at: new Date() },
+    }),
+  ]);
+};
+
+module.exports = {
+  login,
+  refresh,
+  logout,
+  getMe,
+  changePassword,
+  forgotPassword,
+  resetPassword,
+};

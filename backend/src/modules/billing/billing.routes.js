@@ -1,0 +1,14 @@
+const express = require("express");
+const router = express.Router();
+const authenticate = require("../../middleware/authenticate");
+const authorize = require("../../middleware/authorize");
+const controller = require("./billing.controller");
+router.use(authenticate, authorize("BILLING_STAFF"));
+router.get("/visits", controller.getBillableVisits);
+router.post("/", controller.createInvoice);
+router.get("/", controller.getAllInvoices);
+router.get("/:id", controller.getInvoiceById);
+router.patch("/:id", controller.updateInvoice);
+router.post("/:id/pay", controller.recordPayment);
+router.patch("/:id/cancel", controller.cancelInvoice);
+module.exports = router;
