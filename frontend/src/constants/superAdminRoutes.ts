@@ -1,0 +1,18 @@
+export const SUPER_ADMIN_ROUTES = {
+  DASHBOARD: "/super-admin/dashboard",
+  FLOORS: "/super-admin/floors",
+  WARDS_BEDS: "/super-admin/wards-beds",
+  DEPARTMENTS: "/super-admin/departments",
+  DEPARTMENTS_CREATE: "/super-admin/departments/create",
+  USERS: "/super-admin/users",
+  USERS_CREATE: "/super-admin/users/create",
+  userDetail: (id: string) => `/super-admin/users/${id}`,
+  STAFF: "/super-admin/staff",
+  STAFF_CREATE: "/super-admin/staff/create",
+  staffDetail: (id: string) => `/super-admin/staff/${id}`,
+  LAB_ORDERS: "/super-admin/lab-orders",
+  PAYROLL: "/super-admin/payroll",
+  payrollDetail: (id: string) => `/super-admin/payroll/${id}`,
+  AUDIT_LOGS: "/super-admin/audit-logs",
+  PROFILE: "/super-admin/profile",
+} as const;
