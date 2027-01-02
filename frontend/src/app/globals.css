@@ -1,5 +1,15 @@
 @import "tailwindcss";
 
+@theme inline {
+  --font-sans: var(--font-inter), "Inter", Arial, sans-serif;
+  --font-heading: var(--font-plus-jakarta-sans), "Plus Jakarta Sans", Arial, sans-serif;
+  --color-mhms-deep-teal: #0f4c4a;
+  --color-mhms-teal: #0f5e5b;
+  --color-mhms-canvas: #f7f7f5;
+  --color-mhms-sidebar: #fcfcfb;
+  --color-mhms-border: #e6e7e4;
+}
+
 :root {
   color-scheme: light;
 }
@@ -11,9 +21,13 @@
 html,
 body {
   min-height: 100%;
+  background-color: #f7f7f5;
+  color: #111827;
 }
 
 body {
   margin: 0;
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-inter), "Inter", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
