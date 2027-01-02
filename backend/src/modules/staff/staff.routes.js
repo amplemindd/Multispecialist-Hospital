@@ -5,35 +5,36 @@ const staffController = require("./staff.controller");
 const authenticate = require("../../middleware/authenticate");
 const authorize = require("../../middleware/authorize");
 
-// Every staff-management endpoint is restricted to SUPER_ADMIN.
-// Keep these explicit to avoid accidentally making future routes accessible.
+router.use(authenticate);
+
+// Registration and profile edits allowed for SUPER_ADMIN and HOSPITAL_ADMIN
 router.post(
   "/",
-  authenticate,
-  authorize("SUPER_ADMIN"),
+  authorize("SUPER_ADMIN", "HOSPITAL_ADMIN"),
   staffController.createStaff,
 );
+
+// Listing & viewing allowed for admins, hospital manager, and department heads (scoped in service)
 router.get(
   "/",
-  authenticate,
-  authorize("SUPER_ADMIN"),
+  authorize("SUPER_ADMIN", "HOSPITAL_ADMIN", "HOSPITAL_MANAGER", "DEPARTMENT_HEAD"),
   staffController.getAllStaff,
 );
 router.get(
   "/:id",
-  authenticate,
-  authorize("SUPER_ADMIN"),
+  authorize("SUPER_ADMIN", "HOSPITAL_ADMIN", "HOSPITAL_MANAGER", "DEPARTMENT_HEAD"),
   staffController.getStaffById,
 );
+
 router.patch(
   "/:id",
-  authenticate,
-  authorize("SUPER_ADMIN"),
+  authorize("SUPER_ADMIN", "HOSPITAL_ADMIN"),
   staffController.updateStaff,
 );
+
+// Only SUPER_ADMIN can permanently terminate staff
 router.delete(
   "/:id",
-  authenticate,
   authorize("SUPER_ADMIN"),
   staffController.deleteStaff,
 );

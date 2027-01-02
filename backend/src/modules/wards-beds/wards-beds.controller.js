@@ -3,7 +3,7 @@ const wardsBedsService = require('./wards-beds.service');
 
 const getAllWardsBeds = asyncHandler(async (req, res) => {
   const { floor_id, ward_type, status } = req.query;
-  const beds = await wardsBedsService.getAllWardsBeds({ floor_id, ward_type, status });
+  const beds = await wardsBedsService.getAllWardsBeds({ floor_id, ward_type, status }, req.user);
   return res.status(200).json({
     success: true,
     message: 'Wards and beds fetched successfully',
@@ -12,7 +12,7 @@ const getAllWardsBeds = asyncHandler(async (req, res) => {
 });
 
 const getWardBedById = asyncHandler(async (req, res) => {
-  const bed = await wardsBedsService.getWardBedById(req.params.id);
+  const bed = await wardsBedsService.getWardBedById(req.params.id, req.user);
   return res.status(200).json({
     success: true,
     message: 'Ward/Bed fetched successfully',
@@ -30,7 +30,7 @@ const createWardBed = asyncHandler(async (req, res) => {
 });
 
 const updateWardBed = asyncHandler(async (req, res) => {
-  const bed = await wardsBedsService.updateWardBed(req.params.id, req.body || {}, req.user.id);
+  const bed = await wardsBedsService.updateWardBed(req.params.id, req.body || {}, req.user);
   return res.status(200).json({
     success: true,
     message: 'Ward/Bed updated successfully',

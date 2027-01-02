@@ -1,7 +1,15 @@
 const { z } = require("zod");
 
 const staffRoles = [
-  "RECEPTIONIST", "DOCTOR", "FLOOR_STAFF", "LAB_TECH", "BILLING_STAFF",
+  "HOSPITAL_ADMIN",
+  "HOSPITAL_MANAGER",
+  "DEPARTMENT_HEAD",
+  "FLOOR_MANAGER",
+  "RECEPTIONIST",
+  "DOCTOR",
+  "FLOOR_STAFF",
+  "LAB_TECH",
+  "BILLING_STAFF",
 ];
 const staffStatuses = ["ACTIVE", "ON_LEAVE", "TERMINATED"];
 

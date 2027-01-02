@@ -31,13 +31,13 @@ const createStaff = asyncHandler(async (req, res) => {
 
 const getAllStaff = asyncHandler(async (req, res) => {
   const filters = validate(listStaffSchema, req.query);
-  const result = await staffService.getAllStaff(filters);
+  const result = await staffService.getAllStaff(filters, req.user);
   return sendResponse(res, 200, "Staff retrieved successfully", result);
 });
 
 const getStaffById = asyncHandler(async (req, res) => {
   const { id } = validate(staffIdSchema, req.params);
-  const result = await staffService.getStaffById(id);
+  const result = await staffService.getStaffById(id, req.user);
   return sendResponse(res, 200, "Staff retrieved successfully", result);
 });
 
