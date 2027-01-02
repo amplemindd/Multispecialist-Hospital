@@ -66,6 +66,7 @@ export function CreateStaffForm({
       phone: "",
       emergency_contact: "",
       address: "",
+      aadhaar_pan_no: "",
       qualification: "",
       designation: "",
       joining_date: new Date().toISOString().slice(0, 10),
@@ -106,6 +107,9 @@ export function CreateStaffForm({
       base_salary: Number(values.base_salary),
       bank_account_no: values.bank_account_no.trim(),
       bank_ifsc: values.bank_ifsc.trim().toUpperCase(),
+      ...(values.aadhaar_pan_no?.trim()
+        ? { aadhaar_pan_no: values.aadhaar_pan_no.trim() }
+        : {}),
       ...(values.emergency_contact?.trim()
         ? { emergency_contact: values.emergency_contact.trim() }
         : {}),
@@ -225,13 +229,22 @@ export function CreateStaffForm({
             {...register("emergency_contact")}
           />
         </div>
-        <div className="mt-4">
-          <Textarea
-            id="address"
-            label="Address"
-            rows={2}
-            error={errors.address?.message}
-            {...register("address")}
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="sm:col-span-2">
+            <Textarea
+              id="address"
+              label="Address"
+              rows={2}
+              error={errors.address?.message}
+              {...register("address")}
+            />
+          </div>
+          <Input
+            id="aadhaar_pan_no"
+            label="Aadhaar / PAN Number (Optional)"
+            placeholder="e.g. ABCDE1234F"
+            error={errors.aadhaar_pan_no?.message}
+            {...register("aadhaar_pan_no")}
           />
         </div>
       </section>

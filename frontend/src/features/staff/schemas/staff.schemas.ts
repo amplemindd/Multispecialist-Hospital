@@ -55,6 +55,11 @@ export const createStaffSchema = z
       .optional()
       .refine((v) => !v || phoneRegex.test(v), "Enter 10–14 digits (optional +)."),
     address: z.string().trim().min(5, "Address must be at least 5 characters."),
+    aadhaar_pan_no: z
+      .string()
+      .trim()
+      .max(30, "Must be at most 30 characters.")
+      .optional(),
     qualification: z.string().trim().optional(),
     designation: z.string().trim().min(1, "Designation is required.").max(100),
     joining_date: z.string().regex(dateRegex, "Use YYYY-MM-DD format."),
@@ -137,6 +142,11 @@ export function buildEditStaffSchema(isDoctor: boolean) {
         .optional()
         .refine((v) => !v || phoneRegex.test(v), "Enter 10–14 digits (optional +)."),
       address: z.string().trim().min(5, "Address must be at least 5 characters."),
+      aadhaar_pan_no: z
+        .string()
+        .trim()
+        .max(30, "Must be at most 30 characters.")
+        .optional(),
       qualification: z.string().trim().optional(),
       designation: z.string().trim().min(1, "Designation is required.").max(100),
       joining_date: z
@@ -170,6 +180,20 @@ export function buildEditStaffSchema(isDoctor: boolean) {
         .refine(
           (v) => !v || (/^\d+(?:\.\d{1,2})?$/.test(v) && Number(v) <= 100),
           "Must be between 0 and 100."
+        ),
+      bank_account_no: z
+        .string()
+        .trim()
+        .max(30, "Must be at most 30 characters.")
+        .optional(),
+      bank_ifsc: z
+        .string()
+        .trim()
+        .transform((v) => v.toUpperCase())
+        .optional()
+        .refine(
+          (v) => !v || ifscRegex.test(v),
+          "Enter valid IFSC (e.g. HDFC0001234)."
         ),
     })
     .superRefine((data, ctx) => {

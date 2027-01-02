@@ -45,13 +45,19 @@ export function DepartmentsView() {
   };
 
   const handleSave = async (values: DepartmentFormValues) => {
+    const headStaffId = values.head_staff_id?.trim() || null;
     if (editing) {
+      const previousHeadStaffId =
+        editing.head_staff_id ?? editing.head_staff?.id ?? null;
       await updateMutation.mutateAsync({
         id: editing.id,
         payload: {
           department_code: values.department_code,
           department_name: values.department_name,
           description: values.description ? values.description : null,
+          ...(headStaffId !== previousHeadStaffId
+            ? { head_staff_id: headStaffId }
+            : {}),
         },
       });
       toast.success("Department updated successfully.");
@@ -60,6 +66,7 @@ export function DepartmentsView() {
         department_code: values.department_code,
         department_name: values.department_name,
         ...(values.description ? { description: values.description } : {}),
+        ...(headStaffId ? { head_staff_id: headStaffId } : {}),
       });
       toast.success("Department created successfully.");
     }
@@ -100,10 +107,27 @@ export function DepartmentsView() {
       key: "description",
       header: "Description",
       render: (dept) => (
-        <span className="block max-w-[340px] truncate text-[#5B6670]">
+        <span className="block max-w-[260px] truncate text-[#5B6670]">
           {dept.description || "—"}
         </span>
       ),
+    },
+    {
+      key: "hod",
+      header: "Head of Department (HOD)",
+      render: (dept) =>
+        dept.head_staff ? (
+          <div>
+            <p className="font-medium text-[#111827]">
+              {dept.head_staff.first_name} {dept.head_staff.last_name}
+            </p>
+            <p className="text-[11.5px] text-[#6B7280]">
+              {dept.head_staff.designation || "—"}
+            </p>
+          </div>
+        ) : (
+          <span className="text-[#9CA3AF]">—</span>
+        ),
     },
     {
       key: "staff",
@@ -219,7 +243,7 @@ export function DepartmentsView() {
         title={editing ? "Edit Department" : "Add Department"}
         description={
           editing
-            ? "Update department code, name, or description."
+            ? "Update department details and Head of Department assignment."
             : "Create a new hospital department."
         }
         size="md"

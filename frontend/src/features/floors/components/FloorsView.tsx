@@ -54,6 +54,7 @@ export function FloorsView() {
 
   const handleSave = async (values: FloorFormValues) => {
     const parsedNumber = Number(values.floor_number);
+    const managerStaffId = values.manager_staff_id?.trim() || null;
     if (editing) {
       await updateMutation.mutateAsync({
         id: editing.id,
@@ -61,6 +62,7 @@ export function FloorsView() {
           floor_number: parsedNumber,
           floor_name: values.floor_name.trim(),
           status: values.status,
+          manager_staff_id: managerStaffId,
         },
       });
       toast.success("Floor updated successfully.");
@@ -69,6 +71,7 @@ export function FloorsView() {
         floor_number: parsedNumber,
         floor_name: values.floor_name.trim(),
         status: values.status,
+        manager_staff_id: managerStaffId,
       });
       toast.success("Floor created successfully.");
     }
@@ -104,6 +107,23 @@ export function FloorsView() {
       render: (floor) => (
         <span className="font-semibold text-[#111827]">{floor.floor_name}</span>
       ),
+    },
+    {
+      key: "manager",
+      header: "Floor Manager",
+      render: (floor) =>
+        floor.manager_staff ? (
+          <div>
+            <p className="font-medium text-[#111827]">
+              {floor.manager_staff.first_name} {floor.manager_staff.last_name}
+            </p>
+            <p className="text-[11.5px] text-[#6B7280]">
+              {floor.manager_staff.designation || "—"}
+            </p>
+          </div>
+        ) : (
+          <span className="text-[#9CA3AF]">—</span>
+        ),
     },
     {
       key: "beds",
@@ -219,7 +239,7 @@ export function FloorsView() {
         title={editing ? "Edit Floor" : "Add Floor"}
         description={
           editing
-            ? "Update floor number, name, or active status."
+            ? "Update floor details, status, and floor manager assignment."
             : "Create a new hospital floor record."
         }
         size="md"

@@ -13,10 +13,12 @@ export default function CreateDepartmentPage() {
   const createMutation = useCreateDepartment();
 
   const handleCreate = async (values: DepartmentFormValues) => {
+    const headStaffId = values.head_staff_id?.trim() || null;
     await createMutation.mutateAsync({
       department_code: values.department_code,
       department_name: values.department_name,
       ...(values.description ? { description: values.description } : {}),
+      ...(headStaffId ? { head_staff_id: headStaffId } : {}),
     });
     toast.success("Department created successfully.");
     router.push(SUPER_ADMIN_ROUTES.DEPARTMENTS);

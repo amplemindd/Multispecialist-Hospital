@@ -11,6 +11,7 @@ export const floorFormSchema = z.object({
     .min(2, "Floor name must be at least 2 characters.")
     .max(120, "Floor name must be at most 120 characters."),
   status: z.enum(["ACTIVE", "INACTIVE"]),
+  manager_staff_id: z.string().trim().optional(),
 });
 
 export type FloorFormValues = z.infer<typeof floorFormSchema>;

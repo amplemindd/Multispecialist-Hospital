@@ -79,6 +79,7 @@ function EditStaffForm({
       phone: staff.phone ?? "",
       emergency_contact: staff.emergency_contact ?? "",
       address: staff.address ?? "",
+      aadhaar_pan_no: "",
       qualification: staff.qualification ?? "",
       designation: staff.designation,
       joining_date: toDateInputValue(staff.joining_date),
@@ -90,6 +91,8 @@ function EditStaffForm({
       salary_type: staff.salary_type ?? "FIXED_MONTHLY",
       base_salary: staff.base_salary ?? "0",
       consultation_share: staff.consultation_share ?? "0",
+      bank_account_no: "",
+      bank_ifsc: "",
     },
   });
 
@@ -110,6 +113,15 @@ function EditStaffForm({
       shift_time: values.shift_time,
       salary_type: values.salary_type,
       base_salary: Number(values.base_salary),
+      ...(values.aadhaar_pan_no?.trim()
+        ? { aadhaar_pan_no: values.aadhaar_pan_no.trim() }
+        : {}),
+      ...(values.bank_account_no?.trim()
+        ? { bank_account_no: values.bank_account_no.trim() }
+        : {}),
+      ...(values.bank_ifsc?.trim()
+        ? { bank_ifsc: values.bank_ifsc.trim().toUpperCase() }
+        : {}),
       ...(isDoctor
         ? {
             medical_reg_no: values.medical_reg_no?.trim(),
@@ -271,6 +283,37 @@ function EditStaffForm({
         error={errors.address?.message}
         {...register("address")}
       />
+      <div className="rounded-[8px] border border-[#E6E7E4] bg-[#F7F7F5] p-4">
+        <p className="text-[12px] font-semibold text-[#111827]">
+          Sensitive Identity & Bank Details (Optional Update)
+        </p>
+        <p className="mt-0.5 text-[11px] text-[#5B6670]">
+          Saved values are hidden for security. Leave any field blank to keep the existing value unchanged.
+        </p>
+        <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <Input
+            id="edit_aadhaar_pan_no"
+            label="Aadhaar / PAN Number"
+            placeholder="Enter new value to update"
+            error={errors.aadhaar_pan_no?.message}
+            {...register("aadhaar_pan_no")}
+          />
+          <Input
+            id="edit_bank_account_no"
+            label="Bank Account Number"
+            placeholder="Enter new account no."
+            error={errors.bank_account_no?.message}
+            {...register("bank_account_no")}
+          />
+          <Input
+            id="edit_bank_ifsc"
+            label="Bank IFSC Code"
+            placeholder="e.g. HDFC0001234"
+            error={errors.bank_ifsc?.message}
+            {...register("bank_ifsc")}
+          />
+        </div>
+      </div>
       <div className="flex items-center justify-end gap-2.5 pt-2">
         <Button variant="secondary" onClick={onCancel} disabled={isSubmitting}>
           Cancel

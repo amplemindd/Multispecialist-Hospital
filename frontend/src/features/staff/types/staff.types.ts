@@ -85,6 +85,7 @@ export interface CreateStaffPayload {
   phone: string;
   emergency_contact?: string;
   address: string;
+  aadhaar_pan_no?: string;
   qualification?: string;
   designation: string;
   joining_date: string;
@@ -109,6 +110,7 @@ export interface UpdateStaffPayload {
   phone?: string;
   emergency_contact?: string | null;
   address?: string;
+  aadhaar_pan_no?: string | null;
   qualification?: string | null;
   designation?: string;
   joining_date?: string;
@@ -120,4 +122,6 @@ export interface UpdateStaffPayload {
   salary_type?: SalaryType;
   base_salary?: number;
   consultation_share?: number;
+  bank_account_no?: string;
+  bank_ifsc?: string;
 }

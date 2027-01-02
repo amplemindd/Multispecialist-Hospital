@@ -8,6 +8,8 @@ import type {
   UpdateStaffPayload,
 } from "@/features/staff/types/staff.types";
 import { userKeys } from "@/features/users/hooks/useUsers";
+import { departmentKeys } from "@/features/departments/hooks/useDepartments";
+import { floorKeys } from "@/features/floors/hooks/useFloors";
 
 export const staffKeys = {
   all: ["staff"] as const,
@@ -58,6 +60,8 @@ export function useUpdateStaff() {
       staffApi.update(id, payload),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: staffKeys.all });
+      void qc.invalidateQueries({ queryKey: departmentKeys.all });
+      void qc.invalidateQueries({ queryKey: floorKeys.all });
     },
   });
 }
@@ -69,6 +73,8 @@ export function useTerminateStaff() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: staffKeys.all });
       void qc.invalidateQueries({ queryKey: userKeys.all });
+      void qc.invalidateQueries({ queryKey: departmentKeys.all });
+      void qc.invalidateQueries({ queryKey: floorKeys.all });
     },
   });
 }
