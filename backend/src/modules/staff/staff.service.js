@@ -7,6 +7,20 @@ const AppError = require("../../utils/AppError");
 const generateEmployeeCode = () =>
   `HMS-EMP-${randomUUID().replace(/-/g, "").toUpperCase()}`;
 
+const ADMIN_ROLES = ["SUPER_ADMIN", "HOSPITAL_ADMIN"];
+
+// Resolves department_id from req.user or falls back to querying staff table
+const resolveUserDepartmentId = async (currentUser) => {
+  if (currentUser?.department_id) return currentUser.department_id;
+  if (!currentUser?.id) return null;
+
+  const staffRecord = await prisma.staff.findUnique({
+    where: { user_id: currentUser.id },
+    select: { department_id: true },
+  });
+  return staffRecord?.department_id || null;
+};
+
 // Preserve the original POST response shape.
 const createUserSelect = {
   id: true,
@@ -15,6 +29,7 @@ const createUserSelect = {
   role: true,
   status: true,
 };
+
 const createStaffSelect = {
   id: true,
   user_id: true,
@@ -38,8 +53,8 @@ const listStaffSelect = {
   },
 };
 
-// Accessible only to SUPER_ADMIN. Do not return password hashes, Aadhaar/PAN,
-// full account numbers, or other credentials in API responses.
+// Accessible only to SUPER_ADMIN / HOSPITAL_ADMIN. Do not return password hashes,
+// Aadhaar/PAN, full account numbers, or other credentials in API responses.
 const detailStaffSelect = {
   ...listStaffSelect,
   users: { select: createUserSelect },
@@ -137,16 +152,25 @@ const createStaff = async (data, actorUserId, ipAddress) => {
 };
 
 // List, filter and search staff with a bounded page size.
-const getAllStaff = async ({
-  page = 1,
-  limit = 20,
-  search,
-  department_id,
-  role,
-  status,
-} = {}) => {
+const getAllStaff = async (
+  { page = 1, limit = 20, search, department_id, role, status } = {},
+  currentUser,
+) => {
   const where = {};
-  if (department_id) where.department_id = department_id;
+
+  if (currentUser?.role === "DEPARTMENT_HEAD") {
+    const hodDepartmentId = await resolveUserDepartmentId(currentUser);
+    if (!hodDepartmentId) {
+      throw new AppError("Forbidden: No department assigned to your account", 403);
+    }
+    if (department_id && department_id !== hodDepartmentId) {
+      throw new AppError("Forbidden: You do not have access to this department", 403);
+    }
+    where.department_id = hodDepartmentId;
+  } else if (department_id) {
+    where.department_id = department_id;
+  }
+
   if (status) where.status = status;
   if (role) where.users = { is: { role } };
   if (search) {
@@ -162,6 +186,7 @@ const getAllStaff = async ({
       ],
     }));
   }
+
   const [staff, total] = await prisma.$transaction([
     prisma.staff.findMany({
       where,
@@ -172,18 +197,28 @@ const getAllStaff = async ({
     }),
     prisma.staff.count({ where }),
   ]);
+
   return {
     staff,
     pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
   };
 };
 
-const getStaffById = async (id) => {
+const getStaffById = async (id, currentUser) => {
+  const isAdmin = currentUser && ADMIN_ROLES.includes(currentUser.role);
   const staff = await prisma.staff.findUnique({
     where: { id },
-    select: detailStaffSelect,
+    select: isAdmin ? detailStaffSelect : listStaffSelect,
   });
   if (!staff) throw new AppError("Staff member not found", 404);
+
+  if (currentUser?.role === "DEPARTMENT_HEAD") {
+    const hodDepartmentId = await resolveUserDepartmentId(currentUser);
+    if (!hodDepartmentId || staff.department_id !== hodDepartmentId) {
+      throw new AppError("Forbidden: You do not have access to this staff member", 403);
+    }
+  }
+
   return staff;
 };
 

@@ -3,7 +3,7 @@ const floorsService = require('./floors.service');
 
 const getAllFloors = asyncHandler(async (req, res) => {
   const { status } = req.query;
-  const floors = await floorsService.getAllFloors({ status });
+  const floors = await floorsService.getAllFloors({ status }, req.user);
   return res.status(200).json({
     success: true,
     message: 'Floors fetched successfully',
@@ -12,7 +12,7 @@ const getAllFloors = asyncHandler(async (req, res) => {
 });
 
 const getFloorById = asyncHandler(async (req, res) => {
-  const floor = await floorsService.getFloorById(req.params.id);
+  const floor = await floorsService.getFloorById(req.params.id, req.user);
   return res.status(200).json({
     success: true,
     message: 'Floor fetched successfully',

@@ -12,7 +12,7 @@ async function main() {
     where: { email },
     update: {},
     create: {
-      username: 'superadmin',
+      username: 'superadmin',   
       email,
       password_hash,
       role: 'SUPER_ADMIN',

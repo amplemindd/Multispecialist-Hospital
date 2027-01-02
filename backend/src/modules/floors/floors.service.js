@@ -3,9 +3,38 @@ const AppError = require('../../utils/AppError');
 const { logAudit } = require('../../services/audit.service');
 
 const VALID_FLOOR_STATUSES = ['ACTIVE', 'INACTIVE'];
+const FLOOR_SCOPED_ROLES = ['FLOOR_MANAGER', 'FLOOR_STAFF'];
 
-const getAllFloors = async ({ status }) => {
+const MANAGER_SELECT = {
+  id: true,
+  employee_code: true,
+  first_name: true,
+  last_name: true,
+  designation: true,
+  phone: true,
+  status: true,
+};
+
+const validateManagerStaff = async (managerStaffId) => {
+  if (managerStaffId === null) return null; // unassign allowed
+
+  const staff = await prisma.staff.findUnique({
+    where: { id: managerStaffId },
+    select: { id: true, status: true, user_id: true },
+  });
+
+  if (!staff) {
+    throw new AppError('Assigned manager staff not found', 404);
+  }
+  if (staff.status !== 'ACTIVE') {
+    throw new AppError('Only ACTIVE staff can be assigned as Floor Manager', 400);
+  }
+  return staff;
+};
+
+const getAllFloors = async ({ status }, currentUser) => {
   const where = {};
+
   if (status) {
     if (!VALID_FLOOR_STATUSES.includes(status)) {
       throw new AppError(`Invalid status. Allowed: ${VALID_FLOOR_STATUSES.join(', ')}`, 400);
@@ -13,9 +42,15 @@ const getAllFloors = async ({ status }) => {
     where.status = status;
   }
 
+  // Strict scoping: Floor Manager / Floor Staff only see their assigned floors
+  if (currentUser && FLOOR_SCOPED_ROLES.includes(currentUser.role)) {
+    where.id = { in: currentUser.allowed_floor_ids || [] };
+  }
+
   return prisma.floors.findMany({
     where,
     include: {
+      manager_staff: { select: MANAGER_SELECT },
       _count: {
         select: { wards_beds: true },
       },
@@ -24,10 +59,20 @@ const getAllFloors = async ({ status }) => {
   });
 };
 
-const getFloorById = async (id) => {
+const getFloorById = async (id, currentUser) => {
+  // Strict scoping check before DB fetch
+  if (
+    currentUser &&
+    FLOOR_SCOPED_ROLES.includes(currentUser.role) &&
+    !(currentUser.allowed_floor_ids || []).includes(id)
+  ) {
+    throw new AppError('Forbidden: You do not have access to this floor', 403);
+  }
+
   const floor = await prisma.floors.findUnique({
     where: { id },
     include: {
+      manager_staff: { select: MANAGER_SELECT },
       wards_beds: {
         orderBy: { bed_number: 'asc' },
       },
@@ -39,7 +84,7 @@ const getFloorById = async (id) => {
 };
 
 const createFloor = async (payload, actorId) => {
-  const { floor_number, floor_name, status = 'ACTIVE' } = payload;
+  const { floor_number, floor_name, status = 'ACTIVE', manager_staff_id } = payload;
 
   if (floor_number === undefined || floor_number === null || !floor_name) {
     throw new AppError('floor_number and floor_name are required', 400);
@@ -62,12 +107,40 @@ const createFloor = async (payload, actorId) => {
     throw new AppError(`Floor number ${parsedFloorNumber} already exists`, 409);
   }
 
-  const created = await prisma.floors.create({
-    data: {
-      floor_number: parsedFloorNumber,
-      floor_name: floor_name.trim(),
-      status,
-    },
+  let managerStaff = null;
+  if (manager_staff_id !== undefined && manager_staff_id !== null) {
+    managerStaff = await validateManagerStaff(manager_staff_id);
+  }
+
+  const created = await prisma.$transaction(async (tx) => {
+    const floor = await tx.floors.create({
+      data: {
+        floor_number: parsedFloorNumber,
+        floor_name: floor_name.trim(),
+        status,
+        manager_staff_id: managerStaff ? managerStaff.id : null,
+      },
+      include: {
+        manager_staff: { select: MANAGER_SELECT },
+      },
+    });
+
+    // Automatically add this floor to the manager's allowed_floor_ids
+    if (managerStaff) {
+      const user = await tx.users.findUnique({
+        where: { id: managerStaff.user_id },
+        select: { allowed_floor_ids: true },
+      });
+      const updatedFloors = Array.from(
+        new Set([...(user?.allowed_floor_ids || []), floor.id])
+      );
+      await tx.users.update({
+        where: { id: managerStaff.user_id },
+        data: { allowed_floor_ids: updatedFloors },
+      });
+    }
+
+    return floor;
   });
 
   await logAudit({
@@ -118,13 +191,44 @@ const updateFloor = async (id, payload, actorId) => {
     data.status = payload.status;
   }
 
-  if (Object.keys(data).length === 0) {
-    throw new AppError('Provide at least one field to update (floor_number, floor_name, status)', 400);
+  let newManagerStaff = null;
+  if (payload.manager_staff_id !== undefined) {
+    newManagerStaff = await validateManagerStaff(payload.manager_staff_id);
+    data.manager_staff_id = newManagerStaff ? newManagerStaff.id : null;
   }
 
-  const updated = await prisma.floors.update({
-    where: { id },
-    data,
+  if (Object.keys(data).length === 0) {
+    throw new AppError(
+      'Provide at least one field to update (floor_number, floor_name, status, manager_staff_id)',
+      400
+    );
+  }
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const floor = await tx.floors.update({
+      where: { id },
+      data,
+      include: {
+        manager_staff: { select: MANAGER_SELECT },
+      },
+    });
+
+    // Ensure newly assigned manager has access to this floor in allowed_floor_ids
+    if (newManagerStaff) {
+      const user = await tx.users.findUnique({
+        where: { id: newManagerStaff.user_id },
+        select: { allowed_floor_ids: true },
+      });
+      const updatedFloors = Array.from(
+        new Set([...(user?.allowed_floor_ids || []), floor.id])
+      );
+      await tx.users.update({
+        where: { id: newManagerStaff.user_id },
+        data: { allowed_floor_ids: updatedFloors },
+      });
+    }
+
+    return floor;
   });
 
   await logAudit({

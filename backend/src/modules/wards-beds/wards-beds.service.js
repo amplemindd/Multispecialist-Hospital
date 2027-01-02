@@ -4,10 +4,34 @@ const { logAudit } = require('../../services/audit.service');
 
 const VALID_WARD_TYPES = ['GENERAL', 'SEMI_PRIVATE', 'DELUXE', 'ICU', 'OT'];
 const VALID_BED_STATUSES = ['AVAILABLE', 'OCCUPIED', 'CLEANING', 'MAINTENANCE'];
+const FLOOR_SCOPED_ROLES = ['FLOOR_MANAGER', 'FLOOR_STAFF'];
+const ADMIN_ROLES = ['SUPER_ADMIN', 'HOSPITAL_ADMIN'];
 
-const getAllWardsBeds = async ({ floor_id, ward_type, status }) => {
+const assertFloorAccess = (currentUser, floorId) => {
+  if (currentUser && FLOOR_SCOPED_ROLES.includes(currentUser.role)) {
+    const allowedFloorIds = currentUser.allowed_floor_ids || [];
+    if (!allowedFloorIds.includes(floorId)) {
+      throw new AppError('Forbidden: You do not have access to this floor', 403);
+    }
+  }
+};
+
+const getAllWardsBeds = async ({ floor_id, ward_type, status }, currentUser) => {
   const where = {};
-  if (floor_id) where.floor_id = floor_id;
+
+  if (currentUser && FLOOR_SCOPED_ROLES.includes(currentUser.role)) {
+    const allowedFloorIds = currentUser.allowed_floor_ids || [];
+    if (floor_id) {
+      if (!allowedFloorIds.includes(floor_id)) {
+        throw new AppError('Forbidden: You do not have access to this floor', 403);
+      }
+      where.floor_id = floor_id;
+    } else {
+      where.floor_id = { in: allowedFloorIds };
+    }
+  } else if (floor_id) {
+    where.floor_id = floor_id;
+  }
 
   if (ward_type) {
     if (!VALID_WARD_TYPES.includes(ward_type)) {
@@ -34,7 +58,7 @@ const getAllWardsBeds = async ({ floor_id, ward_type, status }) => {
   });
 };
 
-const getWardBedById = async (id) => {
+const getWardBedById = async (id, currentUser) => {
   const bed = await prisma.wards_beds.findUnique({
     where: { id },
     include: {
@@ -45,6 +69,7 @@ const getWardBedById = async (id) => {
   });
 
   if (!bed) throw new AppError('Ward/Bed not found', 404);
+  assertFloorAccess(currentUser, bed.floor_id);
   return bed;
 };
 
@@ -78,7 +103,7 @@ const createWardBed = async (payload, actorId) => {
   if (!floor) throw new AppError('Floor not found', 404);
 
   const existingBed = await prisma.wards_beds.findUnique({
-    where: { bed_number: bed_number.trim() },
+    where: { bed_number: bed_number.trim().toUpperCase() },
   });
   if (existingBed) {
     throw new AppError(`Bed number '${bed_number}' already exists`, 409);
@@ -112,9 +137,24 @@ const createWardBed = async (payload, actorId) => {
   return created;
 };
 
-const updateWardBed = async (id, payload, actorId) => {
+const updateWardBed = async (id, payload, currentUser) => {
   const existing = await prisma.wards_beds.findUnique({ where: { id } });
   if (!existing) throw new AppError('Ward/Bed not found', 404);
+
+  assertFloorAccess(currentUser, existing.floor_id);
+
+  // Non-admins (HOSPITAL_MANAGER, FLOOR_MANAGER, FLOOR_STAFF) can only update bed status
+  const isAdmin = ADMIN_ROLES.includes(currentUser.role);
+  const restrictedFields = ['floor_id', 'ward_code', 'ward_name', 'ward_type', 'bed_number', 'charge_per_day'];
+  if (!isAdmin) {
+    const attemptedRestricted = restrictedFields.filter((field) => payload[field] !== undefined);
+    if (attemptedRestricted.length > 0) {
+      throw new AppError(
+        `Forbidden: Only SUPER_ADMIN or HOSPITAL_ADMIN can modify [${attemptedRestricted.join(', ')}]`,
+        403
+      );
+    }
+  }
 
   const data = {};
 
@@ -171,7 +211,7 @@ const updateWardBed = async (id, payload, actorId) => {
   });
 
   await logAudit({
-    actorUserId: actorId,
+    actorUserId: currentUser.id,
     action: 'UPDATE_WARD_BED',
     entityType: 'wards_beds',
     entityId: id,

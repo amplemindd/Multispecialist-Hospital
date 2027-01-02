@@ -2,6 +2,33 @@ const { prisma } = require('../../config/database');
 const AppError = require('../../utils/AppError');
 const { logAudit } = require('../../services/audit.service');
 
+const HEAD_STAFF_SELECT = {
+  id: true,
+  employee_code: true,
+  first_name: true,
+  last_name: true,
+  designation: true,
+  phone: true,
+  status: true,
+};
+
+const validateHeadStaff = async (headStaffId) => {
+  if (headStaffId === null) return null; // unassign allowed
+
+  const staff = await prisma.staff.findUnique({
+    where: { id: headStaffId },
+    select: { id: true, status: true },
+  });
+
+  if (!staff) {
+    throw new AppError('Assigned department head staff not found', 404);
+  }
+  if (staff.status !== 'ACTIVE') {
+    throw new AppError('Only ACTIVE staff can be assigned as Department Head', 400);
+  }
+  return staff;
+};
+
 const getAllDepartments = async ({ search }) => {
   const where = {};
   if (search) {
@@ -14,6 +41,7 @@ const getAllDepartments = async ({ search }) => {
   return prisma.departments.findMany({
     where,
     include: {
+      head_staff: { select: HEAD_STAFF_SELECT },
       _count: {
         select: { staff: true, visits_admissions: true },
       },
@@ -26,6 +54,7 @@ const getDepartmentById = async (id) => {
   const department = await prisma.departments.findUnique({
     where: { id },
     include: {
+      head_staff: { select: HEAD_STAFF_SELECT },
       _count: {
         select: { staff: true, visits_admissions: true },
       },
@@ -36,7 +65,10 @@ const getDepartmentById = async (id) => {
   return department;
 };
 
-const createDepartment = async ({ department_code, department_name, description }, actorId) => {
+const createDepartment = async (
+  { department_code, department_name, description, head_staff_id },
+  actorId
+) => {
   if (!department_code || !department_name) {
     throw new AppError('department_code and department_name are required', 400);
   }
@@ -54,11 +86,20 @@ const createDepartment = async ({ department_code, department_name, description 
     throw new AppError('Department with this code or name already exists', 409);
   }
 
+  let headStaff = null;
+  if (head_staff_id !== undefined && head_staff_id !== null) {
+    headStaff = await validateHeadStaff(head_staff_id);
+  }
+
   const created = await prisma.departments.create({
     data: {
       department_code: code,
       department_name: name,
       description: description ? description.trim() : null,
+      head_staff_id: headStaff ? headStaff.id : null,
+    },
+    include: {
+      head_staff: { select: HEAD_STAFF_SELECT },
     },
   });
 
@@ -73,7 +114,11 @@ const createDepartment = async ({ department_code, department_name, description 
   return created;
 };
 
-const updateDepartment = async (id, { department_code, department_name, description }, actorId) => {
+const updateDepartment = async (
+  id,
+  { department_code, department_name, description, head_staff_id },
+  actorId
+) => {
   const existing = await prisma.departments.findUnique({ where: { id } });
   if (!existing) throw new AppError('Department not found', 404);
 
@@ -82,9 +127,24 @@ const updateDepartment = async (id, { department_code, department_name, descript
   if (department_name !== undefined) data.department_name = department_name.trim();
   if (description !== undefined) data.description = description ? description.trim() : null;
 
+  if (head_staff_id !== undefined) {
+    const headStaff = await validateHeadStaff(head_staff_id);
+    data.head_staff_id = headStaff ? headStaff.id : null;
+  }
+
+  if (Object.keys(data).length === 0) {
+    throw new AppError(
+      'Provide at least one field to update (department_code, department_name, description, head_staff_id)',
+      400
+    );
+  }
+
   const updated = await prisma.departments.update({
     where: { id },
     data,
+    include: {
+      head_staff: { select: HEAD_STAFF_SELECT },
+    },
   });
 
   await logAudit({

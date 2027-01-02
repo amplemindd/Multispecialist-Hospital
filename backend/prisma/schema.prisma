@@ -40,17 +40,21 @@ model departments {
   department_code   String              @unique @db.VarChar(30)
   department_name   String              @unique @db.VarChar(100)
   description       String?
-  staff             staff[]
+  head_staff_id     String?             @db.Uuid
+  head_staff        staff?              @relation("DepartmentHead", fields: [head_staff_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_departments_head")
+  staff             staff[]             @relation("StaffDepartment")
   visits_admissions visits_admissions[]
 }
 
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model floors {
-  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  floor_number Int          @unique
-  floor_name   String       @db.VarChar(100)
-  status       floor_status
-  wards_beds   wards_beds[]
+  id               String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  floor_number     Int          @unique
+  floor_name       String       @db.VarChar(100)
+  status           floor_status
+  manager_staff_id String?      @db.Uuid
+  manager_staff    staff?       @relation("FloorManager", fields: [manager_staff_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_floors_manager")
+  wards_beds       wards_beds[]
 }
 
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
@@ -155,7 +159,9 @@ model staff {
   bank_ifsc          String              @db.VarChar(11)
   status             staff_status
   payroll_records    payroll_records[]
-  departments        departments         @relation(fields: [department_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_staff_department")
+  departments        departments         @relation("StaffDepartment", fields: [department_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_staff_department")
+  headed_departments departments[]       @relation("DepartmentHead")
+  managed_floors     floors[]            @relation("FloorManager")
   users              users               @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_staff_user")
   visits_admissions  visits_admissions[]
 }
@@ -189,7 +195,7 @@ model visits_admissions {
   department_id     String              @db.Uuid
   bed_id            String?             @db.Uuid
   visit_type        visit_type
-  token_or_adm_no   String              @db.VarChar(30)
+  token_or_adm_no   String              @unique @db.VarChar(30)
   chief_complaint   String?
   diagnosis         String?
   notes             String?
@@ -286,6 +292,10 @@ enum staff_status {
 
 enum user_role {
   SUPER_ADMIN
+  HOSPITAL_ADMIN
+  HOSPITAL_MANAGER
+  DEPARTMENT_HEAD
+  FLOOR_MANAGER
   RECEPTIONIST
   DOCTOR
   FLOOR_STAFF
